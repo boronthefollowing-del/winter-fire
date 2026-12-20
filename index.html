@@ -647,9 +647,11 @@ var landmarks = {};
   for (var lg = 0; lg < 5; lg++) {
     var log = new T.Mesh(new T.CylinderGeometry(0.18, 0.22, 2.2, 6), new T.MeshLambertMaterial({ color: 0x3a2a1e }));
     var la = (lg / 5) * 6.283;
-    log.position.set(Math.cos(la) * 1.5, 0.3, Math.sin(la) * 1.5);
-    log.rotation.z = Math.PI / 2 - 0.5;
+    var lx = Math.cos(la) * 1.6, lz = Math.sin(la) * 1.6;
+    log.position.set(lx, groundY(lx, 96 + lz) - cy + 0.2, lz);
+    log.rotation.z = Math.PI / 2;
     log.rotation.y = -la;
+    log.castShadow = true;
     camp.add(log);
   }
   var cy = groundY(0, 96);
@@ -759,17 +761,18 @@ var landmarks = {};
 (function runeStones() {
   var pts = [[-10, 62], [10, 36], [24, 4], [46, -24], [64, -46]];
   pts.forEach(function (p, i) {
-    var stone = lathe([[0, 0], [0.6, 0.5], [0.7, 1.8], [0.5, 3.2], [0.15, 3.7], [0, 3.8]], 7,
+    var stone = lathe([[0.62, 0], [0.7, 0.45], [0.72, 1.8], [0.5, 3.2], [0.15, 3.7], [0, 3.8]], 7,
       new T.MeshLambertMaterial({ color: 0x6b7583 }));
     var y = groundY(p[0], p[1]);
-    stone.position.set(p[0], y, p[1]);
+    stone.position.set(p[0], y - 0.14, p[1]);
     stone.rotation.y = rand() * 6.28;
     stone.rotation.z = (rand() - 0.5) * 0.1;
     stone.castShadow = true;
     scene.add(stone);
-    var glow = new T.Mesh(new T.PlaneGeometry(1.1, 2.0),
-      new T.MeshBasicMaterial({ map: glowTex, color: 0x7fe0ff, transparent: true, opacity: 0.45, blending: T.AdditiveBlending, depthWrite: false }));
-    glow.position.set(p[0] + 0.7, y + 2.2, p[1] + 0.3);
+    var glow = new T.Mesh(new T.PlaneGeometry(2.4, 2.4),
+      new T.MeshBasicMaterial({ map: glowTex, color: 0x7fe0ff, transparent: true, opacity: 0.38, blending: T.AdditiveBlending, depthWrite: false }));
+    glow.rotation.x = -Math.PI / 2;
+    glow.position.set(p[0], y + 0.06, p[1]);
     scene.add(glow);
   });
 })();
@@ -1495,7 +1498,21 @@ function doAct() {
   if (!state.started || dlgActive) return;
   if (dist2(player.pos.x, player.pos.z, seer.pos.x, seer.pos.z) < 4.5) talkSeer();
 }
+function frameSeer() {
+  var ex = player.pos.x - seer.pos.x, ez = player.pos.z - seer.pos.z;
+  var L = Math.hypot(ex, ez) || 1; ex /= L; ez /= L;
+  var base = Math.atan2(ex, ez);
+  var th = 0.45, cands = [base + th, base - th];
+  for (var i = 0; i < cands.length; i++) {
+    var y = cands[i];
+    var cx = player.pos.x + Math.sin(y) * 11, cz = player.pos.z + Math.cos(y) * 11;
+    if (!insideProp(cx, cz)) { cam.targetYaw = y; cam.dist = 11.0; cam.pitch = 0.30; break; }
+  }
+  seer.obj.rotation.y = Math.atan2(player.pos.x - seer.pos.x, player.pos.z - seer.pos.z);
+  player.obj.rotation.y = Math.atan2(seer.pos.x - player.pos.x, seer.pos.z - player.pos.z);
+}
 function talkSeer() {
+  frameSeer();
   if (state.ended) {
     say('الفولفا', ['النار ولعت، والوادي بقى دافي. اشرب حاجة سخنة قبل ما تمشي.'], null);
     return;
@@ -1883,7 +1900,7 @@ W.__winter = {
   teleport: function (x, z) { player.pos.set(x, 0, z); player.obj.position.set(x, groundY(x, z), z); },
   setCam: function (y, p, d) { if (y !== undefined) { cam.yaw = y; cam.targetYaw = y; } if (p !== undefined) cam.pitch = p; if (d !== undefined) cam.dist = d; },
   nextDlg: nextDlg,
-  setQuality: setQuality, startQuest: startQuest, seer: seer,
+  setQuality: setQuality, startQuest: startQuest, seer: seer, scene: scene, groundY: groundY, camera: camera,
   findForest: function () {
     var best = [0, 0, -1];
     for (var x = -110; x <= 110; x += 8) for (var z = -110; z <= 110; z += 8) {
